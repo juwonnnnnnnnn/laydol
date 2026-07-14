@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STAT-IDOL: 데뷔의 방정식 (블라인드 버전)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+
+        * { box-sizing: border-box; user-select: none; font-family: 'Noto Sans KR', sans-serif; margin: 0; padding: 0; }
+        body { width: 100vw; height: 100vh; overflow: hidden; background-color: #111; color: #fff; }
+
+        /* 공통 버튼 */
+        .btn { background: #facc15; color: #111; border: none; padding: 15px 40px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .btn:hover { background: #fde047; transform: scale(1.05); }
+
+        /* 상단 상태바 (확률 부분은 제거됨) */
+        #top-bar { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 60px; background: rgba(0, 0, 0, 0.9); 
+            display: none; justify-content: center; align-items: center; padding: 0 30px; 
+            border-bottom: 2px solid #333; z-index: 100; font-weight: bold; font-size: 18px;
+        }
+        #top-project { color: #facc15; }
+
+        /* 씬 공통 */
+        .scene { display: none; width: 100%; height: 100%; position: relative; }
+
+        /* 1. 타이틀 씬 */
+        #scene-title { background: #1a202c; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+        .title-text { color: #facc15; font-size: 70px; font-weight: 900; margin-bottom: 20px; text-shadow: 0 0 20px rgba(250,204,21,0.3); }
+
+        /* 2. 기획(컨셉) 씬 */
+        #scene-concept { background: #1e293b; flex-direction: column; align-items: center; padding-top: 90px; }
+        .choices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 800px; margin-top: 30px; }
+        .concept-btn { background: #334155; border: 2px solid #475569; padding: 30px; border-radius: 15px; text-align: center; cursor: pointer; color: white; transition: 0.3s; }
+        .concept-btn:hover { border-color: #facc15; background: #475569; transform: translateY(-5px); }
+        .concept-btn h3 { margin: 0 0 10px 0; color: #facc15; font-size: 22px; }
+        .concept-btn p { margin: 0; font-size: 14px; color: #cbd5e1; }
+
+        /* 3. 오디션 씬 (희승 제외 11명) */
+        #scene-audition { background: #0f172a; flex-direction: column; align-items: center; padding: 80px 20px 20px 20px; overflow-y: auto; }
+        .grid-container { display: grid; grid-template-columns: repeat(6, 1fr); gap: 15px; max-width: 1200px; margin-top: 20px; width: 100%; }
+        .trainee-card { background: #1e293b; border-radius: 12px; overflow: hidden; text-align: center; padding-bottom: 15px; cursor: pointer; border: 3px solid transparent; transition: 0.2s; }
+        .trainee-card:hover { transform: translateY(-5px); }
+        .trainee-card.selected { border-color: #facc15; background: #334155; box-shadow: 0 0 15px rgba(250,204,21,0.5); }
+        .trainee-card img { width: 100%; height: 160px; object-fit: cover; background: #cbd5e1; }
+        .trainee-card h4 { margin: 10px 0 5px 0; font-size: 18px; color: #fff; }
+        .trainee-card p { font-size: 12px; color: #94a3b8; margin: 0; }
+
+        /* 4. 비주얼 노벨 씬 */
+        #scene-vn { 
+            background: linear-gradient(180deg, #1e3a8a, #172554); 
+            flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 20px;
+        }
+
+        #character-area { display: flex; gap: 15px; margin-bottom: 20px; align-items: flex-end; height: 250px; }
+        .char-sprite { width: 160px; height: 160px; border-radius: 50%; border: 4px solid #fff; object-fit: cover; background: #cbd5e1; box-shadow: 0 10px 20px rgba(0,0,0,0.3); transition: 0.3s; }
+        .char-sprite.active { transform: scale(1.1); border-color: #facc15; }
+        
+        #dialogue-box { 
+            width: 85%; max-width: 1100px; background: rgba(17, 24, 39, 0.9); border: 2px solid #374151; 
+            border-radius: 15px; padding: 30px; min-height: 180px; cursor: pointer; position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #speaker { color: #facc15; font-size: 26px; font-weight: 900; margin-bottom: 15px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        #text { font-size: 22px; line-height: 1.6; color: #e2e8f0; }
+
+        /* 선택지 모달 창 */
+        .modal-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; justify-content: center; align-items: center; }
+        #modal-box { 
+            background: #1e293b; border: 2px solid #3b82f6; border-radius: 16px; padding: 40px; 
+            width: 90%; max-width: 700px; text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.8);
+        }
+        #modal-title { color: #60a5fa; font-size: 24px; font-weight: bold; margin-bottom: 15px; }
+        #modal-desc { color: #94a3b8; font-size: 18px; margin-bottom: 30px; word-break: keep-all; line-height: 1.5; }
+        .choice-btn { 
+            display: block; width: 100%; background: #0f172a; border: 1px solid #475569; 
+            color: #f8fafc; padding: 20px; font-size: 18px; border-radius: 10px; margin-bottom: 15px; 
+            cursor: pointer; transition: 0.2s; font-weight: bold; text-align: center;
+        }
+        .choice-btn:hover { background: #3b82f6; border-color: #60a5fa; }
+
+    </style>
+</head>
+<body>
+
+<!-- 상단 상태바 -->
+<div id="top-bar">
+    <div id="top-project">🏆 프로젝트 명: 미정</div>
+</div>
+
+<!-- 1. 타이틀 씬 -->
+<div id="scene-title" class="scene" style="display: flex;">
+    <div class="title-text">STAT-IDOL</div>
+    <p style="color: #94a3b8; font-size: 22px; margin-bottom: 50px;">프로듀서님의 직감을 믿으세요 (블라인드 테스트)</p>
+    <button class="btn" onclick="switchScene('scene-concept')">새 프로젝트 기획하기</button>
+</div>
+
+<!-- 2. 기획 씬 -->
+<div id="scene-concept" class="scene">
+    <h2 style="color: #facc15; font-size: 36px; margin-bottom: 10px;">STEP 1: 그룹 컨셉 기획</h2>
+    <p style="color: #94a3b8; font-size: 18px;">가장 확신이 드는 컨셉을 선택하세요. 결과는 내부적으로 계산됩니다.</p>
+    
+    <div class="choices-grid">
+        <div class="concept-btn" onclick="selectConcept('마라맛 퍼포먼스', 25)">
+            <h3>🔥 마라맛 퍼포먼스</h3>
+            <p>해외 리스너 타겟. 강렬하고 파워풀한 컨셉.</p>
+        </div>
+        <div class="concept-btn" onclick="selectConcept('청순발랄 스쿨룩', 20)">
+            <h3>🎒 청순발랄 스쿨룩</h3>
+            <p>대중성 타겟. 가장 안정적이고 친숙한 전략.</p>
+        </div>
+        <div class="concept-btn" onclick="selectConcept('신비주의 세계관', 22)">
+            <h3>🌌 신비주의 세계관</h3>
+            <p>코어 팬덤 타겟. 깊은 서사와 설정.</p>
+        </div>
+        <div class="concept-btn" onclick="selectConcept('큐티섹시 연하남', 24)">
+            <h3>💘 큐티섹시 연하남</h3>
+            <p>음반 판매량 타겟. 팬들의 마음을 사로잡는 전략.</p>
+        </div>
+    </div>
+</div>
+
+<!-- 3. 오디션 선발 씬 -->
+<div id="scene-audition" class="scene">
+    <h2 style="color: #facc15; font-size: 36px; margin-bottom: 10px;">STEP 2: 데뷔조 조합</h2>
+    <p style="color: #94a3b8; font-size: 18px;">최적의 밸런스를 가진 멤버를 최대 7명까지 선택하세요.</p>
+    
+    <div class="grid-container" id="trainee-grid"></div>
+    <button class="btn" id="btn-debut" style="display: none; margin-top: 30px; font-size: 22px; padding: 20px 50px;" onclick="startStory()">이 멤버로 데뷔 준비 시작</button>
+</div>
+
+<!-- 4. 비주얼 노벨 씬 -->
+<div id="scene-vn" class="scene">
+    <div id="modal-overlay" class="modal-overlay">
+        <div id="modal-box">
+            <div id="modal-title">[타이틀]</div>
+            <div id="modal-desc">설명</div>
+            <div id="modal-buttons"></div>
+        </div>
+    </div>
+
+    <div id="character-area"></div>
+
+    <div id="dialogue-box" onclick="nextDialogue()">
+        <div id="speaker">이름</div>
+        <div id="text">대사 내용</div>
+    </div>
+</div>
+
+<script>
+    // 시스템 내부에서만 돌아가는 보이지 않는 확률 (초기값 70%)
+    let hiddenProb = 70.0;
+    let storyIndex = 0;
+    let selectedMembers = []; 
+    
+    // 희승을 제외한 11명 명단 (이미지 파일명 적용)
+    const allTrainees = [
+        { id: 1, name: "정원", role: "보컬 천재", img: "image_9.png" }, // 업로드하신 이미지 파일명 적용
+        { id: 2, name: "태용", role: "메인 댄서", img: "image_9.jpg" }, // 업로드하신 이미지 파일명 적용
+        { id: 4, name: "마크", role: "메인 래퍼", img: "image_9.jpg" },
+        { id: 5, name: "선우", role: "입덕 요정", img: "image_9.png" },
+        { id: 6, name: "해찬", role: "음색 깡패", img: "image_9.jpg" },
+        { id: 7, name: "성훈", role: "비주얼 센터", img: "image_9.png" },
+        { id: 8, name: "재현", role: "리드 보컬", img: "image_9.jpg" },
+        { id: 9, name: "제이", role: "퍼포먼스 리더", img: "image_9.png" },
+        { id: 10, name: "도영", role: "메인 보컬", img: "image_9.jpg" },
+        { id: 11, name: "니키", role: "댄스 신동", img: "image_9.png" },
+        { id: 12, name: "지성", role: "메인 댄서", img: "image_9.jpg" }
+    ];
+
+    const script = [
+        { speaker: "데이터 분석팀", text: "프로듀서님, 선택하신 연습생들의 조합이 확정되었습니다. 분위기가 아주 좋습니다." },
+        { speaker: "매니저", text: "이제 합숙 트레이닝이 시작됩니다. 숙소 배정 문제로 의견을 여쭙고 싶습니다." },
+        
+        { type: "choice", title: "숙소 배정 결정", desc: "멤버들이 함께 지낼 숙소를 어떻게 배정할까요?", 
+          choices: [
+            { text: "한 방에 이층침대 꽉꽉 채우기", prob: -2, resText: "조금 다투긴 했지만, 금세 화해하며 결속력을 다졌습니다." },
+            { text: "독립된 공간 확보를 위해 넓은 숙소 구하기", prob: +15, resText: "독립된 공간 덕분에 멤버들의 컨디션이 최상으로 유지됩니다!" }
+        ]},
+        
+        { speaker: "보컬 트레이너", text: "타이틀곡 녹음 일정입니다. 고음 파트가 많아 연습 방향이 중요합니다." },
+        
+        { type: "choice", title: "보컬 트레이닝 방향", desc: "녹음 연습을 어떤 방식으로 진행할까요?", 
+          choices: [
+            { text: "완벽해질 때까지 무한 반복 스파르타", prob: +20, resText: "수많은 연습 끝에 역대급 레전드 보컬이 탄생했습니다!" },
+            { text: "목 상태를 고려한 컨디션 조절 위주", prob: +10, resText: "안정적이고 편안한 상태에서 훌륭한 녹음본을 뽑아냈습니다." }
+        ]},
+
+        { speaker: "마케팅 팀장", text: "데뷔곡 티저 영상이 준비되었습니다. 마케팅 방향을 결정해 주세요." },
+        { type: "choice", title: "마케팅 타겟 설정", desc: "마케팅 예산을 어디에 집중할까요?", 
+          choices: [
+            { text: "확실한 반응이 예상되는 핵심 타겟층에 올인", prob: +18, resText: "타겟이 명확하여 팬덤이 무섭게 결집하고 있습니다!" },
+            { text: "불확실하지만 시장이 큰 글로벌 대중에게 넓게", prob: -3, resText: "예산이 분산되었지만, 여기저기서 조금씩 반응이 옵니다." }
+        ]},
+
+        { speaker: "대표님", text: "프로듀서, 드디어 내일이 데뷔 쇼케이스야. 우리가 준비한 걸 세상에 보여주자고." },
+        { speaker: "매니저", text: "무대 스탠바이 5분 전입니다. 아이들이 긴장하고 있어요." },
+        { speaker: "시스템", text: "화려한 조명과 팬들의 함성 속에서, 첫 무대가 막을 올립니다..." },
+        { speaker: "시스템", action: "ending" }
+    ];
+
+    function updateProb(amount) {
+        hiddenProb = Math.max(0, Math.min(100, hiddenProb + amount));
+    }
+
+    function switchScene(id) {
+        document.querySelectorAll('.scene').forEach(s => s.style.display = 'none');
+        document.getElementById(id).style.display = 'flex';
+    }
+
+    function selectConcept(concept, prob) {
+        document.getElementById('top-project').innerText = `🏆 프로젝트 명: ${concept}`;
+        document.getElementById('top-bar').style.display = 'flex';
+        
+        updateProb(prob); 
+        
+        renderAuditionGrid();
+        switchScene('scene-audition');
+    }
+
+    function renderAuditionGrid() {
+        const grid = document.getElementById('trainee-grid');
+        grid.innerHTML = '';
+        allTrainees.forEach(t => {
+            let card = document.createElement('div');
+            card.className = 'trainee-card';
+            // 이미지가 없거나 깨질 경우를 대비한 기본 이미지 처리
+            const fallbackUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${t.name}`;
+            card.innerHTML = `
+                <img src="${t.img}" onerror="this.onerror=null; this.src='${fallbackUrl}';" alt="${t.name}">
+                <h4>${t.name}</h4>
+                <p>${t.role}</p>
+            `;
+            card.onclick = () => {
+                const idx = selectedMembers.findIndex(m => m.id === t.id);
+                if (idx > -1) {
+                    selectedMembers.splice(idx, 1);
+                    card.classList.remove('selected');
+                } else {
+                    if (selectedMembers.length < 7) { 
+                        selectedMembers.push(t);
+                        card.classList.add('selected');
+                    } else {
+                        alert("데뷔조는 최대 7명까지만 선택 가능합니다.");
+                    }
+                }
+                document.getElementById('btn-debut').style.display = selectedMembers.length > 0 ? 'block' : 'none';
+            };
+            grid.appendChild(card);
+        });
+    }
+
+    function startStory() {
+        switchScene('scene-vn');
+        const charArea = document.getElementById('character-area');
+        charArea.innerHTML = '';
+        selectedMembers.forEach(t => {
+            let img = document.createElement('img');
+            img.className = 'char-sprite';
+            const fallbackUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${t.name}`;
+            img.src = t.img;
+            img.onerror = function() { this.onerror=null; this.src = fallbackUrl; };
+            charArea.appendChild(img);
+        });
+
+        storyIndex = 0;
+        nextDialogue();
+    }
+
+    function nextDialogue() {
+        if (storyIndex >= script.length) return;
+        const line = script[storyIndex];
+
+        const charSprites = document.querySelectorAll('.char-sprite');
+        charSprites.forEach(c => c.classList.remove('active'));
+        if(charSprites.length > 0) {
+            charSprites[Math.floor(Math.random() * charSprites.length)].classList.add('active');
+        }
+
+        if (line.action === "ending") {
+            setTimeout(() => {
+                // 내부 확률 값에 따라 결과만 출력합니다. 숫자는 보여주지 않습니다.
+                if (hiddenProb >= 90) alert(`🏆 대성공!!\n빌보드 차트 진입! 역사에 남을 월드클래스 아이돌이 탄생했습니다!`);
+                else if (hiddenProb >= 70) alert(`👏 훌륭한 데뷔!\n음악방송 1위를 거머쥐며 성공적인 데뷔를 마쳤습니다!`);
+                else alert(`🤔 무난한 데뷔...\n평균적인 성과를 냈습니다. 다음 앨범을 위해 더 달려봅시다.`);
+                location.reload();
+            }, 500);
+            return;
+        }
+
+        if (line.type === "choice") {
+            document.getElementById('dialogue-box').style.pointerEvents = 'none'; 
+            
+            const modal = document.getElementById('modal-overlay');
+            modal.style.display = 'flex';
+            document.getElementById('modal-title').innerText = line.title;
+            document.getElementById('modal-desc').innerText = line.desc;
+            
+            const btnArea = document.getElementById('modal-buttons');
+            btnArea.innerHTML = '';
+            
+            line.choices.forEach(c => {
+                let btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerHTML = c.text; // 확률 텍스트 제거
+                btn.onclick = () => {
+                    modal.style.display = 'none';
+                    updateProb(c.prob); // 내부적으로만 확률 증감
+                    
+                    document.getElementById('speaker').innerText = "결과";
+                    document.getElementById('text').innerText = c.resText;
+                    document.getElementById('dialogue-box').style.pointerEvents = 'auto'; 
+                    
+                    storyIndex++;
+                };
+                btnArea.appendChild(btn);
+            });
+            return;
+        }
+
+        document.getElementById('speaker').innerText = line.speaker;
+        document.getElementById('text').innerText = line.text;
+        storyIndex++;
+    }
+</script>
+
+</body>
+</html>
